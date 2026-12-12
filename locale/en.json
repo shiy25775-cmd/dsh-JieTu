@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Screenshot ask",
+    "description": "A Windows global hotkey opens native region capture and drops the screenshot straight into the current DSH composer, ready for any image-capable model. The first use compiles a small local capture helper; screenshots stay in a local temp folder and are deleted after insertion."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "@local/dsh-jetu",
+  "version": "0.2.5",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shiy25775-cmd/dsh-JieTu.git"
+  },
+  "homepage": "https://github.com/shiy25775-cmd/dsh-JieTu#readme",
+  "description": "Windows 全局热键截屏，原生框选后把截图放进 DSH 输入框。",
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "docs",
+    "src",
+    "scripts"
+  ],
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "build:helper": "node scripts/build-helper.mjs",
+    "test": "node --test test/helper.test.js test/hotkey.test.js test/image.test.js test/pending.test.js test/host.test.js test/client.test.js test/insert.test.js",
+    "check": "node --check index.js && node --check client.js && node --check src/host/service.js && node --check src/host/build.js && node --check src/host/hotkey.js && node --check src/host/image.js && node --check src/host/pending.js && node --check src/host/settings.js && node --check src/client/store.js && node --check src/client/insert.js && node --check src/client/button.js && node --check src/client/settings.js && node --check src/client-entry.js && node --check scripts/build-client.mjs && node --check scripts/build-helper.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  }
+}
