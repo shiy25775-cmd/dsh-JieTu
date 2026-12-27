@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 里按下 `Alt+Shift+S`，原生框选屏幕区域，截图会直接出现在当前会话的输入框里。配上任意支持图片的模型，补一句问题发送即可。
 
-> v0.1 用的是浏览器 `getDisplayMedia` + 插件内一问一答面板；v0.2 改为「系统级热键 + 原生框选 + 插入 DSH 输入框」，回答由 DSH 正常对话完成，插件不再接触模型密钥。v0.2.1 修掉提示气泡重复显示/不消失的问题，并让助手在框选期间持续心跳，避免 10 秒后被误判卡死而重启。v0.2.2 只保留输入框左侧相机按钮（删除侧栏入口），修掉「插件页关闭再启用后图标消失」，并把待插入队列的轮询从「一次轮询扫两遍目录」降到一遍。v0.2.3 去掉点击相机按钮后那条「已开始框选」气泡（只保留失败提示），并修掉气泡被压成竖排单字的问题。v0.2.4 在框选遮罩上加了「确认 / 取消」两个鼠标按钮，拖完直接点，不必再按 Enter。v0.2.5 只把 `engines.dsh` 从 `^0.2.3-alpha.2` 放宽到 `^0.3.0-rc.1`：DSH 升到 0.3.0-rc.1 后旧下界会把这个插件判成不兼容而拒绝激活，界面上的相机按钮就整个消失；插件用到的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`conversation.input.left` 与 `settings.section` 两个槽位）在 0.3.0-rc.1 里都没有变，升级指南里也没有触及这些表面的条目，所以只改版本声明。v0.2.6 把 `engines.dsh` 改成 `^0.4.0-rc.1`：DSH 升到 0.4.0-rc.1 后旧范围 `^0.3.0-rc.1` 同样被判定不兼容而拒绝激活；插件用的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`ctx.locale`、`conversation.input.left` 与 `settings.section` 两个槽位、`webServer` 注入）在 0.4.0-rc.1 中都保持不变，升级指南里触及这些表面的条目也没有会导致本插件失效的改动。v0.2.7 收紧投递确认：宿主没有接住粘贴（`handled=false`）时不再按成功 ack 并删图，而是保留待插入队列并提示（不累计 3 次失败）；宿主接住但缩略图未出现时仍 ack 一次并提示「暂时无法确认」，避免重复粘贴。同时补上安装说明、MIT 许可证与 Windows CI。
+> v0.1 用的是浏览器 `getDisplayMedia` + 插件内一问一答面板；v0.2 改为「系统级热键 + 原生框选 + 插入 DSH 输入框」，回答由 DSH 正常对话完成，插件不再接触模型密钥。v0.2.1 修掉提示气泡重复显示/不消失的问题，并让助手在框选期间持续心跳，避免 10 秒后被误判卡死而重启。v0.2.2 只保留输入框左侧相机按钮（删除侧栏入口），修掉「插件页关闭再启用后图标消失」，并把待插入队列的轮询从「一次轮询扫两遍目录」降到一遍。v0.2.3 去掉点击相机按钮后那条「已开始框选」气泡（只保留失败提示），并修掉气泡被压成竖排单字的问题。v0.2.4 在框选遮罩上加了「确认 / 取消」两个鼠标按钮，拖完直接点，不必再按 Enter。v0.2.5 只把 `engines.dsh` 从 `^0.2.3-alpha.2` 放宽到 `^0.3.0-rc.1`：DSH 升到 0.3.0-rc.1 后旧下界会把这个插件判成不兼容而拒绝激活，界面上的相机按钮就整个消失；插件用到的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`conversation.input.left` 与 `settings.section` 两个槽位）在 0.3.0-rc.1 里都没有变，升级指南里也没有触及这些表面的条目，所以只改版本声明。v0.2.6 把 `engines.dsh` 改成 `^0.4.0-rc.1`：DSH 升到 0.4.0-rc.1 后旧范围 `^0.3.0-rc.1` 同样被判定不兼容而拒绝激活；插件用的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`ctx.locale`、`conversation.input.left` 与 `settings.section` 两个槽位、`webServer` 注入）在 0.4.0-rc.1 中都保持不变，升级指南里触及这些表面的条目也没有会导致本插件失效的改动。v0.2.7 收紧投递确认：宿主没有接住粘贴（`handled=false`）时不再按成功 ack 并删图，而是保留待插入队列并提示（不累计 3 次失败）；宿主接住但缩略图未出现时仍 ack 一次并提示「暂时无法确认」，避免重复粘贴。同时补上安装说明与 MIT 许可证。
 
 ## 1. 功能边界
 
@@ -187,7 +187,6 @@ dsh-JieTu/
   LICENSE                 MIT 许可证
   locale/{zh,en}.json     插件元数据
   docs/protocol.md        Host/助手/客户端契约
-  .github/workflows/ci.yml Windows 构建与测试 CI
   src/
     host/                 Host 服务、编译、热键、队列、设置
     native/QuickShot.cs   原生截屏助手
@@ -215,7 +214,7 @@ dsh-JieTu/
 9. 页面隐藏/切换会话时轮询暂停或跳过，不产生重复插入。
 10. 退出 DSH 后 `quickshot.exe` 随之退出（任务管理器无残留）。
 
-自动化验证：`node --test`（host/hotkey/image/pending/client/insert/helper，共 53 项）、`node --check`、客户端构建、助手编译与 `--self-test`。`--self-test` 输出 `{"ok":true,...,"hotkeyFree":false}` 表示助手已占用该热键（正常）；真实鼠标框选与真实模型回答需要人工确认（CI 无桌面会话）。CI 在 Windows 上运行 `node scripts/build-client.mjs`、`git diff --exit-code -- client.js`、`node --check` 全部文件、`node --test` 与 `node scripts/build-helper.mjs`。
+自动化验证：`node --test`（host/hotkey/image/pending/client/insert/helper，共 53 项）、`node --check`、客户端构建、助手编译与 `--self-test`。`--self-test` 输出 `{"ok":true,...,"hotkeyFree":false}` 表示助手已占用该热键（正常）；真实鼠标框选与真实模型回答需要人工确认（自动化测试无桌面会话）。
 
 > 首次安装或更新后如果按钮没出现，先到设置页把「截图提问」**关掉再启用**；仍不出现才需要重载 DSH 窗口（Ctrl+R）。
 
