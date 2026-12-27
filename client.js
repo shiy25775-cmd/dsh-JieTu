@@ -292,6 +292,19 @@ function createPoller(deps) {
     const result = await insert(item);
     if (stopped) return;
 
+    if (result?.code === 'paste-not-handled') {
+      // 宿主没接住粘贴：不 ack、不丢弃原图，留在队列里等下一次；提示去重，避免每轮都重设。
+      const text = localeText(
+        `输入框没有接收截图（可能是 DSH 版本变化），截图已保留在待插入队列。${result?.reason || ''}`,
+        `The composer did not accept the screenshot (the DSH version may have changed). It stays in the pending queue. ${result?.reason || ''}`,
+      );
+      const current = store.snapshot().notice;
+      if (!current || current.owner !== 'poller' || current.text !== text) {
+        store.setNotice('error', text, 'poller');
+      }
+      return;
+    }
+
     if (!result || result.ok !== true) {
       if (result?.code === 'no-composer') return;
       const attempts = store.markFailure(item.id);
@@ -313,6 +326,7 @@ function createPoller(deps) {
     store.markAwaitingAck(item.id);
     store.clearFailure(item.id);
     await finishAck(item.id);
+    store.clearNoticeFrom('poller');
     if (result.verified === false) {
       store.setNotice(
         'info',
@@ -339,8 +353,8 @@ function createPoller(deps) {
             store.setNotice('error', refreshed.message, 'poller');
           }
         } else if (refreshed === true) {
+          if (store.poller.lastQueueError) store.clearNoticeFrom('poller');
           store.poller.lastQueueError = '';
-          store.clearNoticeFrom('poller');
         }
       }
 
@@ -353,9 +367,11 @@ function createPoller(deps) {
         return;
       }
       store.poller.lastQueueError = '';
-      store.clearNoticeFrom('poller');
       store.poller.lastPollError = '';
-      if (!result.value) return;
+      if (!result.value) {
+        store.clearNoticeFrom('poller');
+        return;
+      }
       await handleItem(result.value);
     } catch {
       if (!stopped) {
@@ -583,6 +599,16 @@ async function insertScreenshot(options) {
 
   const attempt = insertViaPaste(documentRef, settings.file, scope);
   if (!attempt.ok) return attempt;
+  if (attempt.handled !== true) {
+    // 宿主根本没有接住这次粘贴：不能当成“可能已插入”，必须让调用方保留原图。
+    return failure(
+      'paste-not-handled',
+      insertText(
+        'DSH 输入框没有接收这次粘贴（可能是 DSH 版本变化），截图保留在待插入队列中。',
+        'The DSH composer did not accept the paste (the DSH version may have changed). The screenshot stays in the pending queue.',
+      ),
+    );
+  }
 
   let verified = false;
   try {

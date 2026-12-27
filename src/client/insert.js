@@ -177,6 +177,16 @@ export async function insertScreenshot(options) {
 
   const attempt = insertViaPaste(documentRef, settings.file, scope);
   if (!attempt.ok) return attempt;
+  if (attempt.handled !== true) {
+    // 宿主根本没有接住这次粘贴：不能当成“可能已插入”，必须让调用方保留原图。
+    return failure(
+      'paste-not-handled',
+      insertText(
+        'DSH 输入框没有接收这次粘贴（可能是 DSH 版本变化），截图保留在待插入队列中。',
+        'The DSH composer did not accept the paste (the DSH version may have changed). The screenshot stays in the pending queue.',
+      ),
+    );
+  }
 
   let verified = false;
   try {

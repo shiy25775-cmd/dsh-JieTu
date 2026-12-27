@@ -112,8 +112,8 @@ function createContext(module, options = {}) {
       return callback()
     },
   }
-  const disposal = module.apply(ctx, { timers })
-  return { registrations, injectCalls, rpcCalls, timers, dismissal: disposal }
+  const disposal = module.apply(ctx, Object.assign({ timers }, options.applyConfig || {}));
+  return { registrations, injectCalls, rpcCalls, timers, dismissal: disposal };
 }
 
 function render(node) {
@@ -427,6 +427,127 @@ test('the settings page renders status, actions, privacy notes and a close butto
 
   const setHotkeyCalls = env.rpcCalls.filter(call => call.endpoint === 'setHotkey')
   assert.equal(setHotkeyCalls.length, 0)
+  env.dismissal()
+})
+
+class FakeDataTransfer {
+  constructor() {
+    this.files = []
+    this.items = { add: file => this.files.push(file) }
+  }
+}
+
+class FakeClipboardEvent {
+  constructor(type, init) {
+    this.type = type
+    this.clipboardData = init.clipboardData
+    this.defaultPrevented = false
+  }
+
+  preventDefault() {
+    this.defaultPrevented = true
+  }
+}
+
+function createTestDocument(options = {}) {
+  const state = { images: options.images ?? 0 }
+  const composer = {
+    querySelectorAll: selector => (selector === 'img' ? Array.from({ length: state.images }, () => ({})) : []),
+  }
+  return {
+    visibilityState: 'visible',
+    composer,
+    body: {
+      dispatchEvent(event) {
+        if (event.type !== 'paste') return true
+        const hasFiles = event.clipboardData && event.clipboardData.files.length > 0
+        if (hasFiles && options.acceptFiles !== false) {
+          event.preventDefault()
+          if (options.render !== false) state.images += 1
+        }
+        return true
+      },
+    },
+    querySelector: selector =>
+      selector === '[data-composer-card]' && options.composer !== false ? composer : null,
+  }
+}
+
+const QUEUE_ITEM = {
+  id: 'shot-1',
+  mediaType: 'image/png',
+  width: 10,
+  height: 10,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  data: 'AQID',
+}
+
+async function waitFor(predicate, timeoutMs = 3000) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    if (predicate()) return true
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  return false
+}
+
+function createPollerConfig(document) {
+  return {
+    document,
+    atob,
+    File,
+    DataTransfer: FakeDataTransfer,
+    ClipboardEvent: FakeClipboardEvent,
+  }
+}
+
+test('a paste the host ignores keeps the screenshot pending instead of acknowledging it', async () => {
+  const module = await loadClient()
+  const document = createTestDocument({ acceptFiles: false })
+  let queued = false
+  const env = createContext(module, {
+    applyConfig: createPollerConfig(document),
+    rpcCall(channel, endpoint) {
+      if (endpoint === 'state') return { ok: true, value: HOST_STATE }
+      if (endpoint === 'queue') {
+        if (queued) return { ok: true, value: null }
+        queued = true
+        return { ok: true, value: QUEUE_ITEM }
+      }
+      return { ok: true, value: {} }
+    },
+  })
+
+  assert.equal(await waitFor(() => env.rpcCalls.some(call => call.endpoint === 'queue')), true)
+  // insertScreenshot 会等待 waitMs(300ms) 之后才返回；确认这段时间过去后也没有 ack/dismiss。
+  await new Promise(resolve => setTimeout(resolve, 450))
+  assert.equal(env.rpcCalls.some(call => call.endpoint === 'ack'), false)
+  assert.equal(env.rpcCalls.some(call => call.endpoint === 'dismiss'), false)
+  env.dismissal()
+})
+
+test('a paste the host accepts but has not rendered yet is acknowledged once with an unverified notice', async () => {
+  const module = await loadClient()
+  const document = createTestDocument({ render: false })
+  let queued = false
+  const env = createContext(module, {
+    applyConfig: createPollerConfig(document),
+    rpcCall(channel, endpoint) {
+      if (endpoint === 'state') return { ok: true, value: HOST_STATE }
+      if (endpoint === 'queue') {
+        if (queued) return { ok: true, value: null }
+        queued = true
+        return { ok: true, value: QUEUE_ITEM }
+      }
+      return { ok: true, value: {} }
+    },
+  })
+
+  assert.equal(await waitFor(() => env.rpcCalls.some(call => call.endpoint === 'ack')), true)
+  const acks = env.rpcCalls.filter(call => call.endpoint === 'ack')
+  assert.equal(acks.length, 1)
+  assert.equal(acks[0].payload.id, 'shot-1')
+  assert.equal(env.rpcCalls.some(call => call.endpoint === 'dismiss'), false)
   env.dismissal()
 })
 

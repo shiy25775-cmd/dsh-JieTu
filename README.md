@@ -1,8 +1,8 @@
-# dsh-JieTu（DSH 截图提问插件）v0.2.6
+# dsh-JieTu（DSH 截图提问插件）v0.2.7
 
 在 DeepSeek Harness 里按下 `Alt+Shift+S`，原生框选屏幕区域，截图会直接出现在当前会话的输入框里。配上任意支持图片的模型，补一句问题发送即可。
 
-> v0.1 用的是浏览器 `getDisplayMedia` + 插件内一问一答面板；v0.2 改为「系统级热键 + 原生框选 + 插入 DSH 输入框」，回答由 DSH 正常对话完成，插件不再接触模型密钥。v0.2.1 修掉提示气泡重复显示/不消失的问题，并让助手在框选期间持续心跳，避免 10 秒后被误判卡死而重启。v0.2.2 只保留输入框左侧相机按钮（删除侧栏入口），修掉「插件页关闭再启用后图标消失」，并把待插入队列的轮询从「一次轮询扫两遍目录」降到一遍。v0.2.3 去掉点击相机按钮后那条「已开始框选」气泡（只保留失败提示），并修掉气泡被压成竖排单字的问题。v0.2.4 在框选遮罩上加了「确认 / 取消」两个鼠标按钮，拖完直接点，不必再按 Enter。v0.2.5 只把 `engines.dsh` 从 `^0.2.3-alpha.2` 放宽到 `^0.3.0-rc.1`：DSH 升到 0.3.0-rc.1 后旧下界会把这个插件判成不兼容而拒绝激活，界面上的相机按钮就整个消失；插件用到的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`conversation.input.left` 与 `settings.section` 两个槽位）在 0.3.0-rc.1 里都没有变，升级指南里也没有触及这些表面的条目，所以只改版本声明。v0.2.6 把 `engines.dsh` 改成 `^0.4.0-rc.1`：DSH 升到 0.4.0-rc.1 后旧范围 `^0.3.0-rc.1` 同样被判定不兼容而拒绝激活；插件用的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`ctx.locale`、`conversation.input.left` 与 `settings.section` 两个槽位、`webServer` 注入）在 0.4.0-rc.1 中都保持不变，升级指南里触及这些表面的条目也没有会导致本插件失效的改动。
+> v0.1 用的是浏览器 `getDisplayMedia` + 插件内一问一答面板；v0.2 改为「系统级热键 + 原生框选 + 插入 DSH 输入框」，回答由 DSH 正常对话完成，插件不再接触模型密钥。v0.2.1 修掉提示气泡重复显示/不消失的问题，并让助手在框选期间持续心跳，避免 10 秒后被误判卡死而重启。v0.2.2 只保留输入框左侧相机按钮（删除侧栏入口），修掉「插件页关闭再启用后图标消失」，并把待插入队列的轮询从「一次轮询扫两遍目录」降到一遍。v0.2.3 去掉点击相机按钮后那条「已开始框选」气泡（只保留失败提示），并修掉气泡被压成竖排单字的问题。v0.2.4 在框选遮罩上加了「确认 / 取消」两个鼠标按钮，拖完直接点，不必再按 Enter。v0.2.5 只把 `engines.dsh` 从 `^0.2.3-alpha.2` 放宽到 `^0.3.0-rc.1`：DSH 升到 0.3.0-rc.1 后旧下界会把这个插件判成不兼容而拒绝激活，界面上的相机按钮就整个消失；插件用到的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`conversation.input.left` 与 `settings.section` 两个槽位）在 0.3.0-rc.1 里都没有变，升级指南里也没有触及这些表面的条目，所以只改版本声明。v0.2.6 把 `engines.dsh` 改成 `^0.4.0-rc.1`：DSH 升到 0.4.0-rc.1 后旧范围 `^0.3.0-rc.1` 同样被判定不兼容而拒绝激活；插件用的表面（Host 的 `ctx.connection.rpc.handle`、Client 的 `ctx.connection.rpc.call`、`ctx.locale`、`conversation.input.left` 与 `settings.section` 两个槽位、`webServer` 注入）在 0.4.0-rc.1 中都保持不变，升级指南里触及这些表面的条目也没有会导致本插件失效的改动。v0.2.7 收紧投递确认：宿主没有接住粘贴（`handled=false`）时不再按成功 ack 并删图，而是保留待插入队列并提示（不累计 3 次失败）；宿主接住但缩略图未出现时仍 ack 一次并提示「暂时无法确认」，避免重复粘贴。同时补上安装说明、MIT 许可证与 Windows CI。
 
 ## 1. 功能边界
 
@@ -57,7 +57,7 @@
 - **唤起**：全局热键（任何窗口焦点下都有效），或点输入框左侧相机按钮。没有打开会话时按钮不可见，此时截图会留在待插入队列里，打开任意会话后自动插入。
 - **框选**：遮罩显示冻结画面，选区外暗化；拖动建立选区，方向键 1 px 微调，`Shift+方向键` 缩放，`Ctrl+A` 全屏；拖完在选区下方点「确认」（或 `Enter`）完成、点「取消」（或 `Esc`）放弃。
 - **插入**：确认后 1 秒内出现在输入框附件栏，光标不动、内容不发送；用户自己补问题、自己点发送。
-- **无会话**：按钮显示待插入数量（最多 `99+`），打开任意会话后自动插入；设置页可清空。
+- **无会话**：界面上没有入口，热键截图仍留在待插入队列；打开任意会话后按钮出现并显示待插入数量（最多 `99+`），自动插入；设置页可清空。
 - **失败状态**：热键被占用、助手未就绪、编译失败、插入超时，均在设置页与按钮提示里给出中文原因与修复动作，不崩溃。
 - **提示**：点相机按钮成功唤起框选后**不弹任何气泡**（遮罩自己就是反馈）；只有失败才在按钮上方显示原因。所有提示都显示在输入框相机按钮旁边（界面只有这一个入口）；提示在 4 秒（信息）/ 9 秒（错误）后自动消失，连接恢复也会立即清除过期错误。
 - **加载状态**：首次使用需要编译助手（约 2–5 秒），设置页显示「正在准备截屏助手…」，期间点截屏会提示稍候。
@@ -66,18 +66,21 @@
 
 前置条件：
 
-- Windows 10/11，DSH Desktop `^0.4.0-rc.1`（v0.2.6 起；v0.2.5 声明的是 `^0.3.0-rc.1`，在 0.4.0-rc.1 上会被拒绝激活）
+- Windows 10/11，DSH Desktop `^0.4.0-rc.1`（v0.2.6 起声明；v0.2.7 只在 0.4.0-rc.1 上实测过，其它版本遇到问题请先重载插件再反馈）
 - 系统自带 .NET Framework 4.x（Windows 自带，无需安装 SDK；插件用 `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` 在本机编译助手）
 
-安装（二选一）：
+安装（面向首次使用）：
+
+1. 把本仓库（或 Release 里的插件 ZIP）解压到任意目录，路径不要带空格。
+2. 在 DSH 里用插件管理器安装这个目录（`plugin_manager` 的 `install_bundle` 选择该目录的绝对路径），然后重启 DSH 或重载插件。
+3. 打开任意会话，输入框左侧应出现相机按钮；按 `Alt+Shift+S` 可验证热键。
+4. 如果按钮没出现：先到设置页把「截图提问」**关掉再启用**；仍不出现才按 Ctrl+R 重载 DSH 窗口，并查看 `logs/plugin.log`。
+
+从源码重新构建（可选）：
 
 ```powershell
-# A. 已在 DSH Profile 里安装过本目录（符号链接），重新构建即可
-cd E:\rj\youxi\dsh-screenshot-ask
-node scripts/build-client.mjs
+node scripts/build-client.mjs     # 生成 client.js
 node scripts/build-helper.mjs     # 可选：预编译助手，验证工具链
-
-# B. 首次安装：在 DSH 里用插件管理器安装本目录，然后重启/重载插件
 ```
 
 重载规则：
@@ -141,6 +144,7 @@ Host ↔ 助手用文件协议（`docs/protocol.md` 第 2、3 节）：`runtime/
 - 原生助手按物理像素合成虚拟桌面位图，选区裁剪后写 PNG（超过 2048 px 或 4 MiB 自动收缩/转 JPEG）。
 - 文件只落在 `%LOCALAPPDATA%\dsh-screenshot-ask\pending\`，Host 通过 RPC 以 base64 交给客户端；**不经过任何第三方上传**。
 - 客户端把 base64 还原成 `File`，向 `document` 派发官方识别的 `paste` 事件（`ClipboardEvent` + `DataTransfer`），由 DSH 的文档级粘贴路由交给当前输入框；DSH 负责后续缩略图、上传/持久化与删除。
+- 插入结果分三种：宿主接住且缩略图出现 → 成功并 `ack`；宿主接住但缩略图暂未出现 → 已投递，`ack` 一次并提示「暂时无法确认」，不重复粘贴；宿主没有接住（`handled=false`，可能是 DSH 版本变化）→ 返回 `paste-not-handled`，不 `ack`、不丢弃原图，留在队列里重试并提示「截图已保留在待插入队列」。
 - 插入成功后 Host 立即删除本地临时文件。
 
 ### 4.4 与宿主通信
@@ -174,14 +178,16 @@ DSH 的静态 Client 模块由 Host 图同步驱动：停用会移除 Loader ent
 ## 5. 目录结构
 
 ```
-dsh-screenshot-ask/
+dsh-JieTu/
   package.json            插件清单（dsh.bundle.patch / dsh.client / files）
   cordis.patch.yml        插件条目
   index.js                Host 入口
   client.js               构建产物（lazy-CJS bundle）
   icon.svg                图标
+  LICENSE                 MIT 许可证
   locale/{zh,en}.json     插件元数据
   docs/protocol.md        Host/助手/客户端契约
+  .github/workflows/ci.yml Windows 构建与测试 CI
   src/
     host/                 Host 服务、编译、热键、队列、设置
     native/QuickShot.cs   原生截屏助手
@@ -205,11 +211,11 @@ dsh-screenshot-ask/
 5. 设置页「关闭插件」再「启用」→ 输入框左侧相机按钮立即回来，不需要按 Ctrl+R。
 6. 侧栏（宽侧栏与 56 px 窄轨）没有任何「截图提问」入口。
 7. 热键被其它软件占用时：设置页显示「热键被占用」，保存新热键后恢复。
-8. 插入失败（例如没有 composer）：不崩溃，队列保留，重试 3 次后提示。
+8. 插入失败（例如没有 composer）：不崩溃，队列保留，重试 3 次后提示；宿主没有接住粘贴时保留队列并提示「截图已保留在待插入队列」，不计入 3 次失败。
 9. 页面隐藏/切换会话时轮询暂停或跳过，不产生重复插入。
 10. 退出 DSH 后 `quickshot.exe` 随之退出（任务管理器无残留）。
 
-自动化验证：`node --test`（host/hotkey/image/pending/client/insert/helper，共 50 项）、`node --check`、客户端构建、助手编译与 `--self-test`。`--self-test` 输出 `{"ok":true,...,"hotkeyFree":false}` 表示助手已占用该热键（正常）；真实鼠标框选与真实模型回答需要人工确认（CI 无桌面会话）。
+自动化验证：`node --test`（host/hotkey/image/pending/client/insert/helper，共 53 项）、`node --check`、客户端构建、助手编译与 `--self-test`。`--self-test` 输出 `{"ok":true,...,"hotkeyFree":false}` 表示助手已占用该热键（正常）；真实鼠标框选与真实模型回答需要人工确认（CI 无桌面会话）。CI 在 Windows 上运行 `node scripts/build-client.mjs`、`git diff --exit-code -- client.js`、`node --check` 全部文件、`node --test` 与 `node scripts/build-helper.mjs`。
 
 > 首次安装或更新后如果按钮没出现，先到设置页把「截图提问」**关掉再启用**；仍不出现才需要重载 DSH 窗口（Ctrl+R）。
 
@@ -221,4 +227,8 @@ dsh-screenshot-ask/
 - 插入依赖 DSH 内部 DOM（`[data-composer-card]` 与官方 `paste` 路由），属于不稳定接口。
 - 截图在 Host 侧以 base64 经本机回环传输；临时文件插入后删除。但**发送消息后**，图片会作为 DSH 会话附件保存在本机（由 DSH 管理，插件不额外保留）。
 - 插件不读取、不保存模型 API 密钥；模型调用完全由 DSH 负责。
+
+## 8. 许可证
+
+MIT，见 [LICENSE](LICENSE)。
 

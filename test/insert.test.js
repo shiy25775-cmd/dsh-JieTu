@@ -63,7 +63,7 @@ function createDocument(options = {}) {
       const hasFiles = event.clipboardData && event.clipboardData.files.length > 0
       if (event.type === 'paste' && hasFiles && options.acceptFiles !== false) {
         event.preventDefault()
-        document.images += 1
+        if (options.render !== false) document.images += 1
       }
       return true
     },
@@ -156,13 +156,23 @@ test('insertScreenshot reports verified=true when the composer image count grows
   assert.equal(result.strategy, 'paste')
 })
 
-test('insertScreenshot returns ok but unverified when the image count stays the same', async () => {
-  const document = createDocument({ images: 2, acceptFiles: false })
+test('insertScreenshot returns ok but unverified when the host accepted the paste but renders later', async () => {
+  const document = createDocument({ images: 2, render: false })
   const file = toFile('AQID', 'image/png', 'unverified')
   const result = await insertScreenshot({ document, file, env: createEnv(), waitMs: 0 })
   assert.equal(result.ok, true)
+  assert.equal(result.handled, true)
   assert.equal(result.verified, false)
   assert.match(result.reason, /未能确认/)
+})
+
+test('insertScreenshot reports paste-not-handled when the host ignores the paste', async () => {
+  const document = createDocument({ images: 2, acceptFiles: false })
+  const file = toFile('AQID', 'image/png', 'ignored')
+  const result = await insertScreenshot({ document, file, env: createEnv(), waitMs: 0 })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'paste-not-handled')
+  assert.match(result.reason, /保留/)
 })
 
 test('insertScreenshot fails when the page has no body to dispatch on', async () => {

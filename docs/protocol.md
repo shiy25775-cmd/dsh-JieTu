@@ -1,4 +1,4 @@
-# dsh-JieTu 0.2.6 协议契约
+# dsh-JieTu 0.2.7 协议契约
 
 本文件是 Host、原生助手、Client 三部分并行实现的唯一契约。任何一方改动字段，必须同步本文件与 `test/`。
 
@@ -51,7 +51,7 @@ quickshot.exe --self-test
 7. 失败：写 `{"state":"failed","message":"<中文原因>"}`，回到 `ready` 前保留 message 供 Client 提示一次。
 8. 看门狗：每 2 秒检查 `--parent-pid` 是否存活；不存在则退出（退出码 0）。助手不得常驻孤儿进程。
 9. `--self-test`：解析参数、尝试注册并注销热键、输出一行 JSON 到 stdout 后退出：
-`{"ok":true,"version":"0.2.6","hotkey":"Alt+Shift+S","hotkeyFree":false,"platform":"windows","screens":2}`
+`{"ok":true,"version":"0.2.7","hotkey":"Alt+Shift+S","hotkeyFree":false,"platform":"windows","screens":2}`
    热键被运行中的助手占用时 `hotkeyFree` 为 `false`，但自检仍算成功（避免与常驻实例互斥）。
    解析失败或其它异常输出 `{"ok":false,"error":"…"}` 且退出码 1。不得弹窗。
 10. 图片限制：最长边 ≤ 2048 px 且文件 ≤ 4 MiB。超限时先缩小并重编码 PNG，仍超限则改存 JPEG（质量 85，扩展名 `.jpg`，sidecar 的 `mediaType` 写 `image/jpeg`）；`json` 的 `width`/`height` 必须是最终文件实际像素；只缩小不放大。
@@ -100,7 +100,7 @@ Host：`ctx.connection.rpc.handle('/screenshot-ask', handler)`，每个请求都
 约束：
 
 - `queue` 每次只返回一张（最老），单张上限 8 MiB（base64 前），超过则丢弃并记日志。
-- Host 扫描 `pending/` 的间隔 ≤ 500 ms，且 `ack/dismiss` 后立即刷新。
+- Host 自身兜底扫描 `pending/` 的间隔为 1000 ms（`SCAN_INTERVAL_MS`），并与 `queue` 共享 500 ms（`SCAN_SHARE_MS`）内的同一次扫描结果；`ack/dismiss` 后立即刷新。
 - Host 在 `apply` 内尽快返回，不自旋等待编译；编译状态通过 `state.compile` 暴露。
 - Host dispose 时必须杀掉助手进程、清理定时器。
 
@@ -115,8 +115,8 @@ Host：`ctx.connection.rpc.handle('/screenshot-ask', handler)`，每个请求都
    - 派发一个 `paste` 事件到 `document.body`：`new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })`，`clipboardData.items` 里放 `File`。
    - DSH 的文档级路由（`createComposerFileIntake`）只接受“不在可编辑控件内”的粘贴源，因此从 `body` 派发即可命中；接住时它会 `preventDefault()`，据此判定 `handled`。
    - 若浏览器缺少 `ClipboardEvent`/`DataTransfer` 构造函数，返回 `unsupported-paste` 并保留队列。
-   - 插入后 300 ms 内检查 composer 内 `img` 数量是否增加；无法确认时按成功处理并记录 `unverified`，不重复插入。
-   - 插入失败返回中文原因，不 ack，下轮重试最多 3 次后转 `dismiss` 并提示。
+   - 插入后 300 ms 内检查 composer 内 `img` 数量是否增加：增加 → `ok: true, handled: true, verified: true`；宿主接住（`preventDefault()`）但暂时没看到缩略图 → `ok: true, handled: true, verified: false`，按已投递 `ack` 一次并提示「暂时无法确认」，不重复插入；宿主没有接住（`handled !== true`，可能是 DSH 版本变化）→ `ok: false, code: 'paste-not-handled'`，**不 ack、不丢弃原图、不计入 3 次失败**，留在队列里下轮重试并在按钮旁提示「截图已保留在待插入队列」。
+   - 其余插入失败返回中文原因，不 ack，下轮重试最多 3 次后转 `dismiss` 并提示。
 5. 无助手/非 Windows：按钮可用但点击给出明确中文提示（助手不可用、如何修复），不抛未捕获异常。
 6. 提示（owner）：`store.setNotice(kind, text, owner)` 的 `owner` 取 `'composer' | 'poller'`（历史值 `'sidebar'` 已不再渲染任何东西）。界面只有输入框相机按钮一个入口，`'composer'` 与 `'poller'` 都在它旁边显示；没有输入框时轮询类提示不显示，避免无主气泡。**成功唤起框选不设提示**（v0.2.3 起）：遮罩本身就是反馈，气泡会挡住输入框；只有失败才写 `'composer'` 提示。提示自动消失（信息 4 s、错误 9 s），轮询/刷新成功后 `clearNoticeFrom('poller')` 立即清除过期错误。气泡宽度为 `max-content` 且上限 240 px，避免挂在 28 px 按钮里被压成竖排单字。
 7. 生命周期（v0.2.2 起）：`apply` 按槽位独立注册，`proxy.inject` 或 `register` 抛错时按 120/400/900/1800/3600 ms 退避重试，超出次数只记录，不冒泡出 `apply`；同一模块被重复 `apply` 时先释放上一个实例；`dispose` 幂等，并只在自己仍是当前实例时清空 locale 服务。重新注入时若 `__ModuleLoader__.load` 因旧 factory 仍在而抛 `duplicate factory registration`，构建产物只吞这一种错误，其余照常抛出。
