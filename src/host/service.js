@@ -35,7 +35,7 @@ const MAX_RESTARTS = 3
 const RESTART_DELAY_MS = 800
 const STOP_WAIT_MS = 2000
 const INSTANCE_EXIT_WINDOW_MS = 5000
-const VERSION_FALLBACK = '0.2.5'
+const VERSION_FALLBACK = '0.2.6'
 
 class RpcError extends Error {
   constructor(code, message) {

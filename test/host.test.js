@@ -88,7 +88,7 @@ test('owner 校验、未知 endpoint 与 state 字段', async () => {
     assert.equal(state.helper.state, 'ready')
     assert.equal(typeof state.helper.pid, 'number')
     assert.equal(state.pendingCount, 0)
-    assert.equal(state.version, '0.2.5')
+    assert.equal(state.version, '0.2.6')
   } finally {
     await service.dispose()
     await fs.rm(dataDir, { recursive: true, force: true })

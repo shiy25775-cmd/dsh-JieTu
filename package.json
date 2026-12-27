@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-jetu",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   "description": "Windows 全局热键截屏，原生框选后把截图放进 DSH 输入框。",
   "type": "module",
   "engines": {
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",

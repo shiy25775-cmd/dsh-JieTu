@@ -1,4 +1,4 @@
-# dsh-JieTu 0.2.5 协议契约
+# dsh-JieTu 0.2.6 协议契约
 
 本文件是 Host、原生助手、Client 三部分并行实现的唯一契约。任何一方改动字段，必须同步本文件与 `test/`。
 
@@ -51,7 +51,7 @@ quickshot.exe --self-test
 7. 失败：写 `{"state":"failed","message":"<中文原因>"}`，回到 `ready` 前保留 message 供 Client 提示一次。
 8. 看门狗：每 2 秒检查 `--parent-pid` 是否存活；不存在则退出（退出码 0）。助手不得常驻孤儿进程。
 9. `--self-test`：解析参数、尝试注册并注销热键、输出一行 JSON 到 stdout 后退出：
-`{"ok":true,"version":"0.2.5","hotkey":"Alt+Shift+S","hotkeyFree":false,"platform":"windows","screens":2}`
+`{"ok":true,"version":"0.2.6","hotkey":"Alt+Shift+S","hotkeyFree":false,"platform":"windows","screens":2}`
    热键被运行中的助手占用时 `hotkeyFree` 为 `false`，但自检仍算成功（避免与常驻实例互斥）。
    解析失败或其它异常输出 `{"ok":false,"error":"…"}` 且退出码 1。不得弹窗。
 10. 图片限制：最长边 ≤ 2048 px 且文件 ≤ 4 MiB。超限时先缩小并重编码 PNG，仍超限则改存 JPEG（质量 85，扩展名 `.jpg`，sidecar 的 `mediaType` 写 `image/jpeg`）；`json` 的 `width`/`height` 必须是最终文件实际像素；只缩小不放大。

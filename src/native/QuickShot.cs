@@ -18,7 +18,7 @@ namespace QuickShot
 {
     internal static class Program
     {
-        internal const string Version = "0.2.5";
+        internal const string Version = "0.2.6";
 
         [STAThread]
         internal static int Main(string[] args)
